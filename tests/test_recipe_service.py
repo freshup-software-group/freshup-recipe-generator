@@ -281,10 +281,45 @@ def test_drops_bare_step_numbers(label):
     assert split_instructions(f"{label}\r\nBoil water.") == ["Boil water."]
 
 
-# A line that starts with a number or "Step" but has more text is kept
+# A label followed by ".", ")" or ":" and text is removed; the text is kept
+@pytest.mark.parametrize("line, step", [
+    ("1. Boil water.", "Boil water."),
+    ("3) Stir.", "Stir."),
+    ("4: Serve hot.", "Serve hot."),
+    ("Step 2: Add salt.", "Add salt."),
+    ("STEP 5. Bake.", "Bake."),
+    ("step 6) Rest.", "Rest."),
+    ("Step7: Slice.", "Slice."),
+    ("12.   Plate up.", "Plate up."),
+    ("1.Boil water.", "Boil water."),
+])
+def test_strips_leading_step_label(line, step):
+    assert split_instructions(line) == [step]
+
+
+# Only the first label goes; numbers later in the step stay
+def test_strips_only_the_leading_label():
+    assert split_instructions("2. Bake for 3. Then cool.") == ["Bake for 3. Then cool."]
+
+
+# The TheMealDB "1. ..." style gives the same steps as number-only lines
+def test_numbered_steps_match_number_only_lines():
+    inline = "1. Boil water.\r\n2. Add pasta."
+    separate = "1\r\nBoil water.\r\n2\r\nAdd pasta."
+    assert split_instructions(inline) == split_instructions(separate) == [
+        "Boil water.", "Add pasta."]
+
+
+# No punctuation after the number, or a number that is part of the text: unchanged
 @pytest.mark.parametrize("line", [
-    "2 eggs, beaten.", "1. Boil water.", "Step 1: Boil water.", "Stepping back, stir."])
-def test_keeps_lines_with_text_after_a_label(line):
+    "2 eggs, beaten.",
+    "Step 1 Boil water.",
+    "Stepping back, stir.",
+    "1.5 cups of flour.",
+    "10:30 is a good time to start.",
+    "350F oven for 1 hour.",
+])
+def test_keeps_lines_without_a_leading_label(line):
     assert split_instructions(line) == [line]
 
 
