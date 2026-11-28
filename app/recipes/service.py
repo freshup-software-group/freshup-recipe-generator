@@ -5,7 +5,14 @@ from sqlalchemy.orm import selectinload
 
 from app.common.ingredients import normalize_ingredient
 from app.models import Recipe
-from app.recipes.search import parse_ingredient_input, rank_recipes
+from app.pantry.service import get_pantry_items
+from app.recipes.search import parse_ingredient_input, rank_recipes, search_with_pantry
+
+
+def _load_recipes():
+    # selectinload fetches all ingredients in one extra query, instead of one
+    # query per recipe when rank_recipes() reads recipe.ingredient_names (N+1).
+    return Recipe.query.options(selectinload(Recipe.ingredients)).all()
 
 
 def search_recipes(text):
@@ -15,10 +22,20 @@ def search_recipes(text):
     the database. The caller decides how many results to show.
     """
     user_ingredients = parse_ingredient_input(text)
-    # selectinload fetches all ingredients in one extra query, instead of one
-    # query per recipe when rank_recipes() reads recipe.ingredient_names (N+1).
-    recipes = Recipe.query.options(selectinload(Recipe.ingredients)).all()
-    return rank_recipes(user_ingredients, recipes)
+    return rank_recipes(user_ingredients, _load_recipes())
+
+
+def search_recipes_for_user(user_id):
+    """Search recipes with the user's pantry (UC-07); returns a PantrySearchResult.
+
+    Uses each pantry item's stored normalized_name, not the display names from
+    get_pantry_ingredients(). An empty pantry returns empty_pantry without
+    querying recipes. The caller decides how many results to show.
+    """
+    pantry_names = [item.normalized_name for item in get_pantry_items(user_id)]
+    if not pantry_names:
+        return search_with_pantry([], [])
+    return search_with_pantry(pantry_names, _load_recipes())
 
 
 # A recipe as the rest of the app sees it
