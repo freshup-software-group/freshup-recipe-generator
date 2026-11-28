@@ -1,4 +1,5 @@
 """Recipe services: search (UC-08) and lookups for details, search and shopping lists."""
+import re
 from dataclasses import dataclass, field
 
 from sqlalchemy.orm import selectinload
@@ -103,3 +104,16 @@ def split_have_missing(recipe_ingredients, pantry_ingredients,
         else:
             missing.append(name)
     return have, missing
+
+
+# A line holding only a step label: "3", "3.", "3)", "Step 3", "STEP 3:" (any case)
+_STEP_LABEL = re.compile(r"(step\s*)?\d+[.):]?", re.IGNORECASE)
+
+
+# Split recipe instructions into a list of steps, one per line
+# TheMealDB keeps line breaks (\r\n) and often puts step numbers on their own
+# lines, e.g. "1\r\nFirst, pan fry...\r\n2\r\nAdd..."; those label lines
+# and blank lines are dropped. Empty text or None gives an empty list
+def split_instructions(text):
+    lines = (line.strip() for line in (text or "").splitlines())
+    return [line for line in lines if line and not _STEP_LABEL.fullmatch(line)]
