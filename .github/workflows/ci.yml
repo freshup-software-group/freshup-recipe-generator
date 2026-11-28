@@ -27,6 +27,7 @@ jobs:
 
     env:
       DATABASE_URL: postgresql://freshup:freshup@localhost:5432/freshup_test
+      TEST_DATABASE_URL: postgresql://freshup:freshup@localhost:5432/freshup_test
       SECRET_KEY: ci-test-secret-key
       FLASK_ENV: testing
 

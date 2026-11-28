@@ -10,7 +10,7 @@ def test_testing_config_loaded():
     # The URI comes from DATABASE_URL, so CI runs the suite against the same
     # PostgreSQL engine as production. It falls back to in-memory SQLite for a
     # quick local run with no database running.
-    expected = os.environ.get("DATABASE_URL", "sqlite:///:memory:")
+    expected = os.environ.get("TEST_DATABASE_URL", "sqlite:///:memory:")
     assert app.config["SQLALCHEMY_DATABASE_URI"] == expected
 
 
