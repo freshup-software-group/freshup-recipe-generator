@@ -18,7 +18,7 @@
   <section class="card">
     <h2>Ingredients</h2>
     {% if not current_user.is_authenticated %}
-      <p class="guest-note">Log in to see which ingredients you already have.</p>
+      <p class="guest-note"><a href="{{ url_for('auth.login', next=request.path) }}">Log in to see which ingredients you already have.</a></p>
     {% endif %}
     <ul>
       {% for name in recipe.ingredient_names %}

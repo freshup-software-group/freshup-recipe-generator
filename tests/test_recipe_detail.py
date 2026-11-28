@@ -96,3 +96,13 @@ def test_empty_pantry_shows_everything_missing(logged_in_client):
     response = logged_in_client.get(f"/recipes/{recipe.id}")
     assert b"none of these yet" in response.data
     assert b"<strong>Missing:</strong> pasta, garlic" in response.data
+
+
+# The guest note links to the login page and back to the recipe
+def test_guest_note_links_to_login(client):
+    recipe = add_recipe()
+    page = client.get(f"/recipes/{recipe.id}").data.decode()
+    note = page.split('class="guest-note"')[1].split("</p>")[0]
+    assert "<a href=" in note
+    assert "login" in note
+    assert "next=" in note
