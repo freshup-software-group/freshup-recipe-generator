@@ -1,0 +1,21 @@
+{# Shared result list for recipe search (UC-08) and pantry search (UC-07).
+   Expects results (non-empty, already cut to MAX_RESULTS) and total.
+   Include it on an indented line: the minus sign that closes this comment
+   drops the whitespace after it, so the output keeps the page's indentation. -#}
+    <p class="result-count">Showing {{ results|length }} of {{ total }} matching recipes</p>
+    <ol class="results">
+      {% for result in results %}
+        {% set total_ingredients = result.matched|length + result.missing|length %}
+        <li class="card">
+          <h2>{{ result.title }}</h2>
+          <a class="recipe-link" href="{{ url_for('recipes.detail', recipe_id=result.id) }}">View recipe</a>
+          <p class="score">You have {{ result.matched|length }} of {{ total_ingredients }} ingredients</p>
+          <p class="matched"><strong>You have:</strong> {{ result.matched|join(", ") }}</p>
+          {% if result.missing %}
+            <p class="missing"><strong>Missing:</strong> {{ result.missing|join(", ") }}</p>
+          {% else %}
+            <p class="missing">Nothing missing - you can cook this now.</p>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ol>

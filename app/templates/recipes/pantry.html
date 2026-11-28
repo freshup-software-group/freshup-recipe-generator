@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+
+{% block title %}Recipes from my pantry - Freshup{% endblock %}
+
+{% block content %}
+  <div class="card">
+    <h1>Recipes from my pantry</h1>
+    {% if message %}
+      {# UC-07 alternative flows: empty pantry or no matching recipe. #}
+      <p class="no-results">{{ message }}</p>
+    {% endif %}
+  </div>
+
+  {% if results %}
+    {% include "recipes/_results.html" %}
+  {% endif %}
+{% endblock %}
