@@ -155,3 +155,8 @@ button:hover {
 .home-note {
   margin-top: 1.5rem;
 }
+
+/* Search filters (UC-10) */
+.filters { display: flex; gap: 1rem; flex-wrap: wrap; margin: 0.75rem 0; }
+.filters label { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.9rem; }
+.filters select { padding: 0.4rem; border-radius: 6px; }

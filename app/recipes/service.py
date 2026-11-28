@@ -16,14 +16,16 @@ def _load_recipes():
     return Recipe.query.options(selectinload(Recipe.ingredients)).all()
 
 
-def search_recipes(text):
+def search_recipes(text, filters=None):
     """Return every recipe sharing an ingredient with text, best match first.
 
     Raises ValueError(EMPTY_INPUT_MESSAGE) for empty input, before touching
     the database. The caller decides how many results to show.
     """
     user_ingredients = parse_ingredient_input(text)
-    return rank_recipes(user_ingredients, _load_recipes())
+    # Filter before ranking so only matching recipes are ranked (UC-10)
+    recipes = filter_recipes(_load_recipes(), filters)
+    return rank_recipes(user_ingredients, recipes)
 
 
 def search_recipes_for_user(user_id):
@@ -132,3 +134,18 @@ def split_instructions(text):
             line = line[label.end():]
         steps.append(line)
     return steps
+# Keep only recipes that match the chosen meal type and diet (UC-10)
+# An empty choice means no filter for that field
+def filter_recipes(recipes, filters=None):
+    filters = filters or {}
+    meal_type = (filters.get("meal_type") or "").strip().lower()
+    diet = (filters.get("diet") or "").strip().lower()
+    kept = []
+    for recipe in recipes:
+        if meal_type and (recipe.meal_type or "").lower() != meal_type:
+            continue
+        tags = [tag.lower() for tag in _split_tags(recipe.diet_tags)]
+        if diet and diet not in tags:
+            continue
+        kept.append(recipe)
+    return kept
