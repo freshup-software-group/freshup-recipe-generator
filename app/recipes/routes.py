@@ -1,10 +1,16 @@
-"""Routes for recipe search (UC-08)."""
+"""Routes for recipe search (UC-08), pantry search (UC-07) and recipe details (UC-09)."""
 from flask import abort, flash, render_template, request
-from flask_login import current_user
+from flask_login import current_user, login_required
 
 from app.models import PantryItem
 from app.recipes import bp
-from app.recipes.service import get_recipe, search_recipes, split_have_missing
+from app.recipes.search import pantry_message
+from app.recipes.service import (
+    get_recipe,
+    search_recipes,
+    search_recipes_for_user,
+    split_have_missing,
+)
 
 # Ranking puts the best matches first; pagination is future work.
 MAX_RESULTS = 20
@@ -28,6 +34,20 @@ def search():
         query=text,
         results=results[:MAX_RESULTS],
         total=len(results),
+    )
+
+
+@bp.route("/pantry")
+@login_required
+def pantry_search():
+    """Show the recipes that best match the logged-in user's pantry (UC-07)."""
+    outcome = search_recipes_for_user(current_user.id)
+    return render_template(
+        "recipes/pantry.html",
+        status=outcome.status,
+        message=pantry_message(outcome.status),
+        results=outcome.results[:MAX_RESULTS],
+        total=len(outcome.results),
     )
 
 

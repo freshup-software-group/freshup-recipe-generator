@@ -11,26 +11,14 @@
              placeholder="e.g. eggs, milk, butter">
       <button class="button" type="submit">Search</button>
     </form>
+    {% if current_user.is_authenticated %}
+      {# UC-07: search with the saved pantry instead of typing ingredients. #}
+      <p><a class="button pantry-search-link" href="{{ url_for('recipes.pantry_search') }}">Search with my pantry</a></p>
+    {% endif %}
   </div>
 
   {% if results %}
-    <p class="result-count">Showing {{ results|length }} of {{ total }} matching recipes</p>
-    <ol class="results">
-      {% for result in results %}
-        {% set total_ingredients = result.matched|length + result.missing|length %}
-        <li class="card">
-          <h2>{{ result.title }}</h2>
-          <a class="recipe-link" href="{{ url_for('recipes.detail', recipe_id=result.id) }}">View recipe</a>
-          <p class="score">You have {{ result.matched|length }} of {{ total_ingredients }} ingredients</p>
-          <p class="matched"><strong>You have:</strong> {{ result.matched|join(", ") }}</p>
-          {% if result.missing %}
-            <p class="missing"><strong>Missing:</strong> {{ result.missing|join(", ") }}</p>
-          {% else %}
-            <p class="missing">Nothing missing - you can cook this now.</p>
-          {% endif %}
-        </li>
-      {% endfor %}
-    </ol>
+    {% include "recipes/_results.html" %}
   {% elif results is not none %}
     {# A search ran but found nothing (FR-3.5); results is None before any search. #}
     <p class="no-results">No recipes match those ingredients. Try adding more or different ingredients.</p>

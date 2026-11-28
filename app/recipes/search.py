@@ -39,6 +39,53 @@ class SearchResult:
     score: float    # len(matched) / number of recipe ingredients, 0.0 to 1.0
 
 
+# UC-07 outcomes of a pantry search; the route picks its message from these.
+STATUS_OK = "ok"                      # at least one recipe matched
+STATUS_EMPTY_PANTRY = "empty_pantry"  # the user has no pantry items yet
+STATUS_NO_MATCHES = "no_matches"      # pantry has items, but no recipe uses them
+PANTRY_STATUSES = (STATUS_OK, STATUS_EMPTY_PANTRY, STATUS_NO_MATCHES)
+
+# UC-07 alternative flows; the route can show these texts to the user as-is.
+EMPTY_PANTRY_MESSAGE = (
+    "Your pantry is empty. Add ingredients to your pantry to find recipes you can make."
+)
+NO_MATCHES_MESSAGE = (
+    "No recipes match the ingredients in your pantry. "
+    "Try adding more ingredients to your pantry."
+)
+# Every status has an entry; ok has no message because the results speak for themselves.
+PANTRY_MESSAGES = {
+    STATUS_OK: None,
+    STATUS_EMPTY_PANTRY: EMPTY_PANTRY_MESSAGE,
+    STATUS_NO_MATCHES: NO_MATCHES_MESSAGE,
+}
+
+
+@dataclass(frozen=True)
+class PantrySearchResult:
+    """Outcome of a pantry search: a status plus the ranked SearchResults."""
+
+    status: str
+    results: tuple = ()  # SearchResults, best first; empty unless status is ok
+
+    def __post_init__(self):
+        if self.status not in PANTRY_STATUSES:
+            raise ValueError(f"Unknown pantry search status: {self.status!r}")
+        # Accept any iterable but store a tuple, so the result stays read-only.
+        object.__setattr__(self, "results", tuple(self.results))
+
+
+def pantry_message(status):
+    """Return the guidance text for a pantry search status, or None for ok.
+
+    Raises ValueError for an unknown status, like PantrySearchResult does.
+    """
+    try:
+        return PANTRY_MESSAGES[status]
+    except (KeyError, TypeError):  # TypeError: an unhashable status, e.g. a list
+        raise ValueError(f"Unknown pantry search status: {status!r}") from None
+
+
 def parse_ingredient_input(text):
     """Turn the user's comma-separated input into a list of unique normalized names.
 
@@ -89,3 +136,21 @@ def rank_recipes(user_ingredients, recipes):
         results,
         key=lambda result: (-result.score, -len(result.matched), result.title.casefold()),
     )
+
+
+def search_with_pantry(pantry_names, recipes):
+    """Rank recipes against the user's pantry and say which UC-07 case applies.
+
+    pantry_names are the pantry items' stored normalized names, one per item.
+    They are not parsed as comma-separated text: "salt, pepper" stays one name.
+    Blank names and repeats are dropped. With nothing left the result is
+    empty_pantry and recipes is never read; if no recipe shares an ingredient
+    it is no_matches; otherwise ok with the same ranking as rank_recipes().
+    """
+    names = list(dict.fromkeys(name for name in pantry_names if name and name.strip()))
+    if not names:
+        return PantrySearchResult(STATUS_EMPTY_PANTRY)
+    results = rank_recipes(names, recipes)
+    if not results:
+        return PantrySearchResult(STATUS_NO_MATCHES)
+    return PantrySearchResult(STATUS_OK, results)

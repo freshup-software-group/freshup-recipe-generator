@@ -1,4 +1,5 @@
-"""Tests for recipe services: search_recipes() (UC-08, #3) and get_recipe helpers (UC-09, #12)."""
+"""Tests for recipe services: search_recipes() (UC-08, #3), search_recipes_for_user()
+(UC-07, #2) and get_recipe helpers (UC-09, #12)."""
 from contextlib import contextmanager
 from types import SimpleNamespace
 
@@ -6,9 +7,20 @@ import pytest
 from sqlalchemy import event
 
 from app.extensions import db
-from app.models import Recipe, RecipeIngredient
-from app.recipes.search import EMPTY_INPUT_MESSAGE
-from app.recipes.service import RecipeDetails, search_recipes, to_details
+from app.models import PantryItem, Recipe, RecipeIngredient, User
+from app.recipes.search import (
+    EMPTY_INPUT_MESSAGE,
+    STATUS_EMPTY_PANTRY,
+    STATUS_NO_MATCHES,
+    STATUS_OK,
+    PantrySearchResult,
+)
+from app.recipes.service import (
+    RecipeDetails,
+    search_recipes,
+    search_recipes_for_user,
+    to_details,
+)
 
 
 # ---------- search_recipes (UC-08) ----------
@@ -77,6 +89,67 @@ def test_loads_ingredients_without_one_query_per_recipe(saved_recipes):
         search_recipes("egg")
     # One query for recipes + one for all their ingredients, not 1 + 4.
     assert len(statements) == 2
+
+
+# ---------- search_recipes_for_user (UC-07) ----------
+
+def add_user(email, *pantry):
+    """Save a user whose pantry holds the given (display, normalized) names."""
+    user = User(email=email, password_hash="x")
+    user.pantry_items = [
+        PantryItem(ingredient_name=display, normalized_name=normalized)
+        for display, normalized in pantry
+    ]
+    db.session.add(user)
+    db.session.commit()
+    return user.id
+
+
+def test_empty_pantry_does_not_query_recipes(saved_recipes):
+    user_id = add_user("empty@example.com")
+    db.session.expire_all()
+    with count_queries() as statements:
+        result = search_recipes_for_user(user_id)
+    assert result == PantrySearchResult(STATUS_EMPTY_PANTRY)
+    assert len(statements) == 1  # the pantry query only
+    assert "pantry_items" in statements[0]
+
+
+def test_pantry_with_no_matching_recipe(saved_recipes):
+    user_id = add_user("cook@example.com", ("Chocolate", "chocolate"))
+    assert search_recipes_for_user(user_id) == PantrySearchResult(STATUS_NO_MATCHES)
+
+
+def test_pantry_matches_are_ranked(saved_recipes):
+    user_id = add_user("cook@example.com", ("Eggs", "egg"), ("Milk", "milk"))
+    result = search_recipes_for_user(user_id)
+    assert result.status == STATUS_OK
+    assert [r.title for r in result.results] == ["Boiled egg", "Omelette", "Rice pudding"]
+    assert result.results[1].matched == ("egg", "milk")
+    assert result.results[1].missing == ("butter",)
+
+
+def test_uses_normalized_name_not_display_name(saved_recipes):
+    # The display name alone would not match any recipe ingredient.
+    user_id = add_user("cook@example.com", ("Free range eggs", "egg"))
+    result = search_recipes_for_user(user_id)
+    assert [r.title for r in result.results] == ["Boiled egg", "Omelette"]
+
+
+def test_other_users_pantry_items_are_ignored(saved_recipes):
+    add_user("other@example.com", ("Rice", "rice"), ("Sugar", "sugar"))
+    user_id = add_user("cook@example.com", ("Eggs", "egg"))
+    result = search_recipes_for_user(user_id)
+    assert [r.title for r in result.results] == ["Boiled egg", "Omelette"]
+
+
+def test_pantry_search_loads_ingredients_without_n_plus_one(saved_recipes):
+    user_id = add_user("cook@example.com", ("Eggs", "egg"))
+    db.session.expire_all()
+    with count_queries() as statements:
+        search_recipes_for_user(user_id)
+    # Pantry + recipes + all their ingredients, not 2 + one per recipe.
+    assert len(statements) == 3
 
 
 # ---------- get_recipe helpers (UC-09) ----------
