@@ -15,14 +15,16 @@ def _load_recipes():
     return Recipe.query.options(selectinload(Recipe.ingredients)).all()
 
 
-def search_recipes(text):
+def search_recipes(text, filters=None):
     """Return every recipe sharing an ingredient with text, best match first.
 
     Raises ValueError(EMPTY_INPUT_MESSAGE) for empty input, before touching
     the database. The caller decides how many results to show.
     """
     user_ingredients = parse_ingredient_input(text)
-    return rank_recipes(user_ingredients, _load_recipes())
+    # Filter before ranking so only matching recipes are ranked (UC-10)
+    recipes = filter_recipes(_load_recipes(), filters)
+    return rank_recipes(user_ingredients, recipes)
 
 
 def search_recipes_for_user(user_id):
