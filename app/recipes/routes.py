@@ -20,20 +20,26 @@ MAX_RESULTS = 20
 def search():
     """Show the search form; with ?ingredients=..., also the best matches."""
     text = request.args.get("ingredients")
+    # Filter choices from the dropdowns (UC-10)
+    filters = {"meal_type": request.args.get("meal_type", ""),
+               "diet": request.args.get("diet", "")}
     if text is None:  # first visit: no search submitted yet
-        return render_template("recipes/search.html", query="", results=None, total=0)
+        return render_template("recipes/search.html", query="", results=None,
+                               total=0, filters=filters)
     try:
-        results = search_recipes(text)
+        results = search_recipes(text, filters)
     except ValueError as error:
         # UC-08 alternative flow: nothing usable entered. The message is
         # EMPTY_INPUT_MESSAGE, written to be shown to the user as-is.
         flash(str(error), "error")
-        return render_template("recipes/search.html", query=text, results=None, total=0)
+        return render_template("recipes/search.html", query=text, results=None,
+                               total=0, filters=filters)
     return render_template(
         "recipes/search.html",
         query=text,
         results=results[:MAX_RESULTS],
         total=len(results),
+        filters=filters,
     )
 
 
