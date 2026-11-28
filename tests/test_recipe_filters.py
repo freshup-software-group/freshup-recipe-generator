@@ -85,3 +85,18 @@ def test_search_page_applies_meal_type(client):
     assert response.status_code == 200
     assert b"Egg custard" in response.data
     assert b"Egg muffin" not in response.data
+
+
+# The dropdowns keep the chosen values after searching
+def test_dropdowns_keep_choice(client):
+    add_db_recipe("Egg custard", "dessert")
+    response = client.get("/recipes/?ingredients=egg&meal_type=dessert")
+    assert b'value="dessert" selected' in response.data
+
+
+# When filters remove everything, say so and offer to clear them
+def test_no_results_because_of_filters(client):
+    add_db_recipe("Egg muffin", "breakfast")
+    response = client.get("/recipes/?ingredients=egg&meal_type=dessert")
+    assert b"No recipes match these filters" in response.data
+    assert b"Clear filters" in response.data

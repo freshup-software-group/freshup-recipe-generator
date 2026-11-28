@@ -9,6 +9,29 @@
       <label for="ingredients">Ingredients you have (separated by commas)</label>
       <input type="text" id="ingredients" name="ingredients" value="{{ query }}"
              placeholder="e.g. eggs, milk, butter">
+      {# UC-10: filter the results by meal type and diet #}
+      {% set chosen = filters or {} %}
+      <div class="filters">
+        <label>Meal type
+          <select name="meal_type">
+            <option value="">Any</option>
+            {% for value in ["breakfast", "starter", "main", "side", "dessert"] %}
+              <option value="{{ value }}" {% if chosen.meal_type == value %}selected{% endif %}>{{ value|capitalize }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Diet
+          <select name="diet">
+            <option value="">Any</option>
+            {% for value in ["vegetarian", "vegan"] %}
+              <option value="{{ value }}" {% if chosen.diet == value %}selected{% endif %}>{{ value|capitalize }}</option>
+            {% endfor %}
+          </select>
+        </label>
+      </div>
+      {% if chosen.meal_type or chosen.diet %}
+        <p><a class="clear-filters" href="{{ url_for('recipes.search', ingredients=query) }}">Clear filters</a></p>
+      {% endif %}
       <button class="button" type="submit">Search</button>
     </form>
     {% if current_user.is_authenticated %}
@@ -21,6 +44,10 @@
     {% include "recipes/_results.html" %}
   {% elif results is not none %}
     {# A search ran but found nothing (FR-3.5); results is None before any search. #}
-    <p class="no-results">No recipes match those ingredients. Try adding more or different ingredients.</p>
+    {% if chosen.meal_type or chosen.diet %}
+      <p class="no-results">No recipes match these filters. Try another meal type or diet, or clear the filters.</p>
+    {% else %}
+      <p class="no-results">No recipes match those ingredients. Try adding more or different ingredients.</p>
+    {% endif %}
   {% endif %}
 {% endblock %}
