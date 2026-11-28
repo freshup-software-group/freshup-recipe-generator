@@ -134,6 +134,8 @@ def split_instructions(text):
             line = line[label.end():]
         steps.append(line)
     return steps
+
+
 # Keep only recipes that match the chosen meal type and diet (UC-10)
 # An empty choice means no filter for that field
 def filter_recipes(recipes, filters=None):
