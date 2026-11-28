@@ -132,3 +132,21 @@ def test_no_matches_message_not_shown_for_empty_input(client, saved_recipes):
 
 def test_no_matches_message_not_shown_when_there_are_results(client, saved_recipes):
     assert NO_MATCHES not in client.get("/recipes/?ingredients=egg").get_data(as_text=True)
+
+
+# ---------- "Search with my pantry" link (UC-07, #2) ----------
+
+PANTRY_LINK = 'href="/recipes/pantry">Search with my pantry</a>'
+
+
+def test_guest_does_not_see_pantry_search_link(client):
+    assert "Search with my pantry" not in client.get("/recipes/").get_data(as_text=True)
+
+
+def test_logged_in_user_sees_pantry_search_link(logged_in_client):
+    assert PANTRY_LINK in logged_in_client.get("/recipes/").get_data(as_text=True)
+
+
+def test_pantry_search_link_stays_after_a_search(logged_in_client, saved_recipes):
+    page = logged_in_client.get("/recipes/?ingredients=egg").get_data(as_text=True)
+    assert PANTRY_LINK in page

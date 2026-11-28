@@ -44,6 +44,7 @@ def pantry_search():
     outcome = search_recipes_for_user(current_user.id)
     return render_template(
         "recipes/pantry.html",
+        status=outcome.status,
         message=pantry_message(outcome.status),
         results=outcome.results[:MAX_RESULTS],
         total=len(outcome.results),

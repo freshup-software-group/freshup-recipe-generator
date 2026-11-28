@@ -92,3 +92,34 @@ def test_shows_at_most_max_results_but_counts_all(logged_in_client, app):
     page = logged_in_client.get(URL).get_data(as_text=True)
     assert f"Showing {MAX_RESULTS} of {MAX_RESULTS + 5} matching recipes" in page
     assert page.count("<h2>Egg dish") == MAX_RESULTS
+
+
+# ---------- next-step links (UC-07 alternative flows) ----------
+
+# Exact anchors, because the nav bar also links to /pantry/ and /recipes/.
+ADD_TO_PANTRY_LINK = 'href="/pantry/">Add ingredients to my pantry</a>'
+MANUAL_SEARCH_LINK = 'href="/recipes/">search recipes by typing ingredients</a>'
+
+
+def test_empty_pantry_links_to_the_pantry_page(logged_in_client, saved_recipes):
+    page = logged_in_client.get(URL).get_data(as_text=True)
+    assert ADD_TO_PANTRY_LINK in page
+    assert MANUAL_SEARCH_LINK not in page
+
+
+def test_no_matches_links_to_pantry_and_manual_search(logged_in_client, saved_recipes):
+    stock_pantry("chocolate")
+    page = logged_in_client.get(URL).get_data(as_text=True)
+    assert ADD_TO_PANTRY_LINK in page
+    assert MANUAL_SEARCH_LINK in page
+
+
+def test_results_page_has_no_next_step_links(logged_in_client, saved_recipes):
+    stock_pantry("egg")
+    page = logged_in_client.get(URL).get_data(as_text=True)
+    assert ADD_TO_PANTRY_LINK not in page
+    assert MANUAL_SEARCH_LINK not in page
+
+
+def test_pantry_link_target_is_reachable(logged_in_client):
+    assert logged_in_client.get("/pantry/").status_code == 200

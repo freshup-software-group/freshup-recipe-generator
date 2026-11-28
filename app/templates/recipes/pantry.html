@@ -8,6 +8,12 @@
     {% if message %}
       {# UC-07 alternative flows: empty pantry or no matching recipe. #}
       <p class="no-results">{{ message }}</p>
+      <p class="next-steps">
+        <a href="{{ url_for('pantry.index') }}">Add ingredients to my pantry</a>
+        {% if status == "no_matches" %}{# STATUS_NO_MATCHES in app/recipes/search.py #}
+          or <a href="{{ url_for('recipes.search') }}">search recipes by typing ingredients</a>
+        {% endif %}
+      </p>
     {% endif %}
   </div>
 

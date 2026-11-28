@@ -11,6 +11,10 @@
              placeholder="e.g. eggs, milk, butter">
       <button class="button" type="submit">Search</button>
     </form>
+    {% if current_user.is_authenticated %}
+      {# UC-07: search with the saved pantry instead of typing ingredients. #}
+      <p><a class="button pantry-search-link" href="{{ url_for('recipes.pantry_search') }}">Search with my pantry</a></p>
+    {% endif %}
   </div>
 
   {% if results %}
