@@ -34,6 +34,14 @@
 
   <section class="card">
     <h2>Instructions</h2>
-    <p class="instructions">{{ recipe.instructions or "No instructions available." }}</p>
+    {% if steps %}
+      <ol class="instructions">
+        {% for step in steps %}
+          <li>{{ step }}</li>
+        {% endfor %}
+      </ol>
+    {% else %}
+      <p class="instructions">{{ recipe.instructions or "No instructions available." }}</p>
+    {% endif %}
   </section>
 {% endblock %}
