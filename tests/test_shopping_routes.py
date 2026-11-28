@@ -4,14 +4,10 @@ from app.extensions import db
 from app.models import Recipe, RecipeIngredient, ShoppingList, User
 
 
-def auth_is_wired(app):
-    """UC-01 to UC-03 are Percy's work; these tests run once his routes land."""
-    return "auth.login" in app.view_functions
-
-
-needs_auth = pytest.mark.skipif(
-    True, reason="waiting on the auth blueprint (UC-02)"
-)
+def skip_without_auth(app):
+    """Guards the redirect tests against the auth blueprint being absent."""
+    if "auth.login" not in app.view_functions:
+        pytest.skip("auth routes not available")
 
 
 @pytest.fixture
@@ -89,16 +85,16 @@ def test_removing_an_item_updates_the_page(signed_in, recipe_id, app):
     assert b"Tomatoes" not in after.data
 
 
-@needs_auth
-def test_a_guest_is_redirected_when_saving(client, recipe_id):
+def test_a_guest_is_redirected_when_saving(app, client, recipe_id):
+    skip_without_auth(app)
     response = client.post(f"/shopping/save/{recipe_id}")
 
     assert response.status_code in (301, 302)
     assert "login" in response.headers["Location"]
 
 
-@needs_auth
-def test_a_guest_is_redirected_from_saved_lists(client):
+def test_a_guest_is_redirected_from_saved_lists(app, client):
+    skip_without_auth(app)
     response = client.get("/shopping/lists")
 
     assert response.status_code in (301, 302)
