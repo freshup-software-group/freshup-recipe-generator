@@ -103,3 +103,20 @@ def split_have_missing(recipe_ingredients, pantry_ingredients,
         else:
             missing.append(name)
     return have, missing
+
+
+# Keep only recipes that match the chosen meal type and diet (UC-10)
+# An empty choice means no filter for that field
+def filter_recipes(recipes, filters=None):
+    filters = filters or {}
+    meal_type = (filters.get("meal_type") or "").strip().lower()
+    diet = (filters.get("diet") or "").strip().lower()
+    kept = []
+    for recipe in recipes:
+        if meal_type and (recipe.meal_type or "").lower() != meal_type:
+            continue
+        tags = [tag.lower() for tag in _split_tags(recipe.diet_tags)]
+        if diet and diet not in tags:
+            continue
+        kept.append(recipe)
+    return kept
