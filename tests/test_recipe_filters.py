@@ -75,3 +75,13 @@ def test_search_with_meal_type_filter(client):
     add_db_recipe("Egg custard", "dessert")
     results = search_recipes("egg", {"meal_type": "dessert"})
     assert [result.title for result in results] == ["Egg custard"]
+
+
+# The search page applies the meal type from the URL
+def test_search_page_applies_meal_type(client):
+    add_db_recipe("Egg muffin", "breakfast")
+    add_db_recipe("Egg custard", "dessert")
+    response = client.get("/recipes/?ingredients=egg&meal_type=dessert")
+    assert response.status_code == 200
+    assert b"Egg custard" in response.data
+    assert b"Egg muffin" not in response.data
