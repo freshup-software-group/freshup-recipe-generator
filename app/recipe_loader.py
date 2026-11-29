@@ -5,7 +5,9 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.extensions import db
 from app.models import Recipe, RecipeIngredient
-from app.themealdb import TheMealDBError, fetch_all_meals, map_category, parse_meal
+from app.themealdb import (
+    TheMealDBError, fetch_all_meals, looks_vegetarian, map_category, parse_meal,
+)
 
 
 def _skip_label(data):
@@ -16,6 +18,10 @@ def _skip_label(data):
 def _apply_meal(recipe, data, category):
     """Copy parse_meal() data and the mapped category onto a Recipe."""
     tags = map_category(category)
+    names = [item.normalized_name for item in data["ingredients"]]
+    # Other categories are tagged vegetarian when nothing names meat or fish (#44).
+    if "vegetarian" not in tags["diet_tags"] and looks_vegetarian(data["title"], names):
+        tags["diet_tags"].append("vegetarian")
     recipe.external_id = data["external_id"]
     recipe.title = data["title"]
     recipe.instructions = data["instructions"]
