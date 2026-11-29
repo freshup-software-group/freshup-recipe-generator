@@ -1,6 +1,8 @@
 """Turn TheMealDB API data (https://www.themealdb.com) into Freshup recipe data."""
 import json
+import re
 import string
+import unicodedata
 from typing import NamedTuple
 from urllib.request import Request, urlopen
 
@@ -37,6 +39,64 @@ DIET_TAGS_BY_CATEGORY = {
     "vegetarian": ["vegetarian"],
     "vegan": ["vegan", "vegetarian"],
 }
+
+# Recipes outside the Vegetarian/Vegan categories are tagged vegetarian when no
+# ingredient name and not the title contains one of these words (#44). It is a
+# keyword heuristic, decided as follows:
+# - cheeses usually made with animal rennet (parmesan, manchego, gruyere) count
+#   as vegetarian; mincemeat (traditionally made with suet) does not;
+# - TheMealDB sometimes leaves the meat out of the ingredients ("Cubano pork
+#   belly"), so the title is checked too;
+# - "goat" also matches goat cheese, so those recipes stay non-vegetarian.
+MEAT_WORDS = (
+    "beef", "steak", "veal", "brisket", "sirloin", "oxtail", "mince", "meat",
+    "mincemeat", "pork", "bacon", "ham", "gammon", "pancetta", "prosciutto",
+    "chorizo", "salami", "pepperoni", "sausage", "lamb", "mutton", "goat",
+    "chicken", "turkey", "duck", "goose", "venison", "rabbit", "liver",
+    "kidney", "rib", "lard", "suet", "gelatine", "gelatin", "bone",
+    "meatball", "burger", "hamburger", "frankfurter", "hotdog", "kielbasa",
+    "bratwurst", "merguez", "mortadella", "guanciale", "lardon", "speck",
+    "jamon", "nduja", "haggis", "tripe", "tongue", "sweetbread", "giblet",
+    "pheasant", "pigeon", "quail", "partridge", "grouse", "biltong", "spam",
+)
+# Fish, seafood and other animals eaten like them (frog).
+FISH_WORDS = (
+    "fish", "codfish", "saltfish", "monkfish", "salmon", "tuna", "cod",
+    "haddock", "mackerel", "sardine", "anchovy", "anchovie", "herring",
+    "trout", "tilapia", "bass", "halibut", "plaice", "kipper", "barramundi",
+    "pilchard", "eel", "roe", "caviar", "whitebait", "swordfish", "snapper",
+    "pollock", "bream", "seafood", "prawn", "shrimp", "crab", "lobster",
+    "langoustine", "crayfish", "mussel", "clam", "cockle", "oyster",
+    "scallop", "conch", "squid", "octopus", "calamari", "frog",
+)
+# Words checked in the title only: "sushi rice" is an ingredient, not fish.
+TITLE_ONLY_WORDS = ("sushi",)
+
+
+def _word_regex(words):
+    """Match any of words as a whole word, with an optional plural s/es."""
+    alternatives = "|".join(map(re.escape, words))
+    return re.compile(rf"\b(?:{alternatives})(?:s|es)?\b")
+
+
+NOT_VEGETARIAN_RE = _word_regex(MEAT_WORDS + FISH_WORDS)
+TITLE_NOT_VEGETARIAN_RE = _word_regex(MEAT_WORDS + FISH_WORDS + TITLE_ONLY_WORDS)
+
+
+def _fold(text):
+    """Lowercase text and strip accents, so "Jamón" compares as "jamon"."""
+    decomposed = unicodedata.normalize("NFKD", text.lower())
+    return "".join(char for char in decomposed if not unicodedata.combining(char))
+
+
+def looks_vegetarian(title, ingredient_names):
+    """Return True if a recipe has ingredients and none of them, nor the title,
+    names meat or fish. A recipe without ingredients is not tagged."""
+    if not ingredient_names:
+        return False
+    if TITLE_NOT_VEGETARIAN_RE.search(_fold(title or "")):
+        return False
+    return not any(NOT_VEGETARIAN_RE.search(_fold(name)) for name in ingredient_names)
 
 
 def _clean(value):

@@ -36,7 +36,8 @@ def test_saves_recipe_fields(app, sample_meals):
     tart = recipe_by_external_id("52767")
     assert tart.title == "Bakewell tart"
     assert tart.instructions.startswith("To make the pastry")
-    assert (tart.meal_type, tart.diet_tags) == ("dessert", "")
+    # A Dessert with no meat or fish is tagged vegetarian by the keyword rule (#44).
+    assert (tart.meal_type, tart.diet_tags) == ("dessert", "vegetarian")
     assert (tart.cuisine, tart.source_url) == ("British", None)
     assert tart.image_url.endswith(".jpg")
 
@@ -132,6 +133,22 @@ def test_saved_shopping_list_still_points_at_updated_recipe(app, sample_meals):
 
     shopping_list = ShoppingList.query.one()
     assert shopping_list.recipe is recipe_by_external_id("53150")
+
+
+def test_diet_categories_keep_their_tags(app, sample_meals):
+    vegetarian = dict(sample_meals[0], idMeal="2", strCategory="Vegetarian")
+    save_meals([sample_meals[1], vegetarian])
+    assert recipe_by_external_id("53150").diet_tags == "vegan,vegetarian"
+    assert recipe_by_external_id("2").diet_tags == "vegetarian"
+
+
+def test_refresh_removes_vegetarian_tag_when_meat_is_added(app, sample_meals):
+    save_meals(sample_meals[:1])
+    assert recipe_by_external_id("52767").diet_tags == "vegetarian"
+
+    save_meals([dict(sample_meals[0], strIngredient11="Chicken", strMeasure11="1")])
+
+    assert recipe_by_external_id("52767").diet_tags == ""
 
 
 def test_repeated_id_in_one_batch_is_saved_once(app, sample_meals):
