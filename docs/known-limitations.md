@@ -53,3 +53,29 @@ agreement:
 Changing the shared function, rather than search alone, keeps recipe search, the
 pantry and shopping lists consistent. The recipe data would then need to be
 loaded again so stored names are re-normalized.
+
+## Recipe filters: meal type and vegetarian tags
+
+TheMealDB gives each recipe a single category, so the loader has to guess
+whatever that category doesn't say (#44).
+
+**Vegetarian and Vegan recipes default to the main meal type.** This is an
+assumption: most of these recipes are main dishes, but a vegetarian breakfast or
+dessert is still filed under main. Without the default, these recipes had no meal
+type, so any meal type + diet filter returned nothing.
+
+**Other recipes are tagged vegetarian by keywords.** A recipe outside the
+Vegetarian and Vegan categories is tagged vegetarian when it has ingredients and
+neither its ingredient names nor its title contain a meat or fish word (the
+lists are in `app/themealdb.py`). Words match only as whole words, so "graham"
+doesn't count as "ham", and accents are ignored, so "jamón" counts as "jamon".
+
+- Cheeses usually made with animal rennet (parmesan, manchego, gruyère) count as
+  vegetarian; mincemeat does not.
+- Goat cheese is a known false negative: the word "goat" blocks the tag.
+- TheMealDB sometimes leaves the meat or fish out of a recipe's ingredients
+  ("Cubano pork belly", "Sushi"). Only the title check catches these, so a recipe
+  whose title doesn't name its meat or fish would be tagged wrongly.
+
+On the live data (2026-11-29), this tags 270 more recipes as vegetarian (377 in
+total), with no known false positives.
