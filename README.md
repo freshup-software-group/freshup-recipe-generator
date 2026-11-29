@@ -128,21 +128,60 @@ development database if the two pointed at the same place.
 ## Deployment
 
 Every push to `main` builds a container image and publishes it to the
-GitHub Container Registry. Tagged releases publish a versioned image.
+GitHub Container Registry. Tagged releases publish a versioned image. Note that
+the Git tag carries a leading `v` (`v1.0.0`) while the image tag does not
+(`1.0.0`).
 
-Pull and run the released image:
+The image serves the application with gunicorn on port **5000**. On a machine
+with only Docker, the following commands start a PostgreSQL 16 database and the
+released image on a private Docker network, then create the tables and load the
+recipes.
 
-    docker pull ghcr.io/freshup-software-group/freshup-recipe-generator:1.0.0
-    docker run -d -p 8000:8000 \
-      -e DATABASE_URL=postgresql://freshup:freshup@db:5432/freshup \
-      -e SECRET_KEY=change-me \
-      ghcr.io/freshup-software-group/freshup-recipe-generator:1.0.0
+1. Create a network so the application can reach the database by the name `db`:
 
-The application is served by gunicorn on port 8000. On first deployment,
-initialize the schema and load the recipe dataset:
+   ```bash
+   docker network create freshup-net
+   ```
 
-    flask init-db
-    flask load-recipes
+2. Start PostgreSQL 16 and wait until it accepts connections:
 
-Note that the Git tag carries a leading `v` (`v1.0.0`) while the image tag
-does not (`1.0.0`).
+   ```bash
+   docker run -d --name db --network freshup-net \
+     -e POSTGRES_USER=freshup \
+     -e POSTGRES_PASSWORD=freshup \
+     -e POSTGRES_DB=freshup \
+     postgres:16
+   until docker exec db pg_isready -h localhost -U freshup; do sleep 1; done
+   ```
+
+3. Start the application. Replace `change-me` with a long random secret:
+
+   ```bash
+   docker run -d --name freshup --network freshup-net -p 5000:5000 \
+     -e DATABASE_URL=postgresql://freshup:freshup@db:5432/freshup \
+     -e SECRET_KEY=change-me \
+     ghcr.io/freshup-software-group/freshup-recipe-generator:1.0.0
+   ```
+
+4. Create the tables and load the recipes. The loader needs internet access to
+   TheMealDB and imports about 790 recipes:
+
+   ```bash
+   docker exec freshup flask init-db
+   docker exec freshup flask load-recipes
+   ```
+
+The application is then available at <http://localhost:5000>.
+
+`DATABASE_URL` can also point at any existing PostgreSQL 16 server instead of
+the `db` container, for example
+`postgresql://USER:PASSWORD@HOST:5432/DBNAME`. The host must be reachable from
+inside the container; there, `localhost` means the container itself, not your
+machine.
+
+To stop and remove everything (this deletes the database and its data):
+
+```bash
+docker rm -f freshup db
+docker network rm freshup-net
+```
