@@ -151,6 +151,21 @@ def test_refresh_removes_vegetarian_tag_when_meat_is_added(app, sample_meals):
     assert recipe_by_external_id("52767").diet_tags == ""
 
 
+def test_refresh_updates_meal_type_stored_by_old_mapping(app, sample_meals):
+    # As in databases loaded before #44: a Vegan recipe saved with no meal type.
+    old = Recipe(external_id="53150", title="Padron peppers", instructions="Fry.",
+                 meal_type=None, diet_tags="vegan,vegetarian")
+    db.session.add(old)
+    db.session.commit()
+
+    summary = save_meals(sample_meals[1:2])
+
+    assert (summary["created"], summary["updated"]) == (0, 1)
+    peppers = recipe_by_external_id("53150")
+    assert peppers.id == old.id
+    assert (peppers.meal_type, peppers.diet_tags) == ("main", "vegan,vegetarian")
+
+
 def test_repeated_id_in_one_batch_is_saved_once(app, sample_meals):
     summary = save_meals([sample_meals[1], sample_meals[1]])
     assert (summary["created"], summary["updated"]) == (1, 1)
