@@ -32,7 +32,12 @@ class DevelopmentConfig(Config):
 class TestingConfig(Config):
     TESTING = True
     SECRET_KEY = "test-secret"
-    SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
+    # A dedicated variable, not DATABASE_URL: inside the web container
+    # DATABASE_URL points at the development database, and conftest calls
+    # drop_all(), which would destroy loaded recipes and user data.
+    SQLALCHEMY_DATABASE_URI = os.environ.get(
+        "TEST_DATABASE_URL", "sqlite:///:memory:"
+    )
     # Faster hashing in tests; production keeps Werkzeug's default.
     PASSWORD_HASH_METHOD = "pbkdf2:sha256:1000"
 
