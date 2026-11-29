@@ -34,6 +34,14 @@ docker compose up --build
 
 The application is then available at <http://localhost:5000>.
 
+This installs the latest `main`. To install a specific release instead, clone
+its Git tag (`git tag` lists them), then continue with the same commands. Git
+warns about a "detached HEAD", which is expected:
+
+```bash
+git clone --branch v1.0.0 https://github.com/freshup-software-group/freshup-recipe-generator.git
+```
+
 To load the recipe dataset into the database, create the tables and then run the
 loader:
 
@@ -110,38 +118,7 @@ Recipe data provided by TheMealDB.
 docker compose exec web pytest --cov=app --cov-report=term-missing
 ```
 
-## Running static analysis
-
-```bash
-docker compose exec web flake8 .
-```
-
-## Continuous integration
-
-Every pull request to `main` runs the pipeline in `.github/workflows/ci.yml`:
-
-1. Install dependencies
-2. Flake8 static analysis — the build fails on any error
-3. pytest with a coverage report
-4. Docker image build
-
-A pull request cannot be merged unless the pipeline passes and one other team
-member has approved it.
-
-## Contributing
-
-1. Pick an issue from the project board and assign yourself.
-2. Branch from `main` using `feature/<issue-number>-<short-name>`.
-3. Commit in small, meaningful steps, referencing the issue number.
-4. Open a pull request that closes the issue and describes the tests you added.
-5. Request a review. Merge once CI is green and the review is approved.
-
-## Project documentation
-
-The Phase I and Phase II report, including requirements, use cases, and the
-project plan, is submitted separately through Canvas.
-
-## Running the tests against PostgreSQL
+### Against PostgreSQL
 
 When `TEST_DATABASE_URL` is not set, `docker compose exec web pytest` runs
 against an in-memory SQLite database, so it needs no setup. CI runs the same
@@ -164,6 +141,24 @@ reports that it already exists, which is safe to ignore.
 `TEST_DATABASE_URL` is deliberately separate from `DATABASE_URL`: the test
 fixtures call `drop_all()` between runs, which would destroy the
 development database if the two pointed at the same place.
+
+## Running static analysis
+
+```bash
+docker compose exec web flake8 .
+```
+
+## Continuous integration
+
+Every pull request to `main` runs the pipeline in `.github/workflows/ci.yml`:
+
+1. Install dependencies
+2. Flake8 static analysis — the build fails on any error
+3. pytest with a coverage report
+4. Docker image build
+
+A pull request cannot be merged unless the pipeline passes and one other team
+member has approved it.
 
 ## Deployment
 
@@ -225,3 +220,50 @@ To stop and remove everything (this deletes the database and its data):
 docker rm -f freshup db
 docker network rm freshup-net
 ```
+
+## Troubleshooting
+
+**Port 5000 or 5432 is already in use.** Docker then stops with an error such
+as `Bind for 0.0.0.0:5000 failed: port is already allocated`. The application
+uses port 5000 and the database port 5432 on your machine; another program, a
+local PostgreSQL server or another copy of this project may already hold one of
+them. `docker ps` shows which containers publish which ports. Stop the other
+program, or run `docker compose down` in the other copy, and start again. On
+macOS, the AirPlay Receiver also listens on port 5000; it can be turned off in
+System Settings.
+
+**Running a second copy of the project.** Docker Compose names the containers,
+network and database volume after the project folder, so two clones in folders
+with the same name share one database. Give the second copy its own name, either
+for each command or once in its `.env` file:
+
+```bash
+COMPOSE_PROJECT_NAME=freshup2 docker compose up --build
+```
+
+The two copies still use the same ports, so only one of them can run at a time.
+
+**Running the commands on Windows.** The `bash` blocks in this README use bash
+syntax (`\` at the end of a line, `export`, `until`). On Windows, run them in Git
+Bash (installed with Git for Windows) or WSL. The "Without Docker" section also
+has PowerShell commands.
+
+## Known limitations
+
+Recipe search compares ingredient names exactly after normalizing them, so
+`onion` does not match a recipe that lists `chopped onion`. See
+[docs/known-limitations.md](docs/known-limitations.md) for details and the
+analysis behind this choice.
+
+## Contributing
+
+1. Pick an issue from the project board and assign yourself.
+2. Branch from `main` using `feature/<issue-number>-<short-name>`.
+3. Commit in small, meaningful steps, referencing the issue number.
+4. Open a pull request that closes the issue and describes the tests you added.
+5. Request a review. Merge once CI is green and the review is approved.
+
+## Project documentation
+
+The Phase I and Phase II report, including requirements, use cases, and the
+project plan, is submitted separately through Canvas.
