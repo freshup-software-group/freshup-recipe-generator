@@ -143,14 +143,23 @@ project plan, is submitted separately through Canvas.
 
 ## Running the tests against PostgreSQL
 
-The test suite runs against the same PostgreSQL 16 version used in
-development and CI. Start the database, then point the tests at a
-dedicated test database:
+When `TEST_DATABASE_URL` is not set, `docker compose exec web pytest` runs
+against an in-memory SQLite database, so it needs no setup. CI runs the same
+tests against PostgreSQL 16, the version used in development (see
+`.github/workflows/ci.yml`).
 
-    docker compose up -d db
-    createdb -h localhost -U freshup freshup_test
-    export TEST_DATABASE_URL=postgresql://freshup:freshup@localhost:5432/freshup_test
-    pytest --cov=app --cov-report=term-missing
+To run them against PostgreSQL 16 locally with only Docker, start the stack,
+create a dedicated test database in the `db` service, and point the tests at
+it:
+
+```bash
+docker compose up -d
+docker compose exec db createdb -U freshup freshup_test
+docker compose exec -e TEST_DATABASE_URL=postgresql://freshup:freshup@db:5432/freshup_test web pytest --cov=app --cov-report=term-missing
+```
+
+The test database only needs to be created once; on later runs `createdb`
+reports that it already exists, which is safe to ignore.
 
 `TEST_DATABASE_URL` is deliberately separate from `DATABASE_URL`: the test
 fixtures call `drop_all()` between runs, which would destroy the
