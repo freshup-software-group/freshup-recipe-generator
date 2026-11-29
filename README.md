@@ -34,6 +34,14 @@ docker compose up --build
 
 The application is then available at <http://localhost:5000>.
 
+This installs the latest `main`. To install a specific release instead, clone
+its Git tag (`git tag` lists them), then continue with the same commands. Git
+warns about a "detached HEAD", which is expected:
+
+```bash
+git clone --branch v1.0.0 https://github.com/freshup-software-group/freshup-recipe-generator.git
+```
+
 To load the recipe dataset into the database, create the tables and then run the
 loader:
 
@@ -42,16 +50,47 @@ docker compose exec web flask init-db
 docker compose exec web flask load-recipes
 ```
 
-Without Docker, from the project folder:
-
-```bash
-flask --app wsgi.py init-db
-flask --app wsgi.py load-recipes
-```
-
 The loader needs internet access to TheMealDB and imports about 790 recipes; it
 prints how many were created, refreshed and skipped. Re-running it is safe: it
 creates new recipes, refreshes existing ones, and never deletes any.
+
+### Without Docker
+
+You need Python 3.12 and a reachable PostgreSQL 16 server, for example the `db`
+service started with `docker compose up -d db`, which listens on `localhost:5432`.
+From the project folder:
+
+macOS / Linux (bash):
+
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+export DATABASE_URL=postgresql://freshup:freshup@localhost:5432/freshup
+export SECRET_KEY=change-me
+flask --app wsgi.py init-db
+flask --app wsgi.py load-recipes
+flask --app wsgi.py run
+```
+
+Windows (PowerShell):
+
+```powershell
+py -3.12 -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+$env:DATABASE_URL = "postgresql://freshup:freshup@localhost:5432/freshup"
+$env:SECRET_KEY = "change-me"
+flask --app wsgi.py init-db
+flask --app wsgi.py load-recipes
+flask --app wsgi.py run
+```
+
+The application is then available at <http://localhost:5000>. `DATABASE_URL`
+uses `localhost`, not `db`: the name `db` only exists inside the Docker network.
+The variables last only for the current terminal. If PowerShell refuses to run
+`Activate.ps1`, allow local scripts once with
+`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
 
 ## Data source
 
@@ -79,6 +118,30 @@ Recipe data provided by TheMealDB.
 docker compose exec web pytest --cov=app --cov-report=term-missing
 ```
 
+### Against PostgreSQL
+
+When `TEST_DATABASE_URL` is not set, `docker compose exec web pytest` runs
+against an in-memory SQLite database, so it needs no setup. CI runs the same
+tests against PostgreSQL 16, the version used in development (see
+`.github/workflows/ci.yml`).
+
+To run them against PostgreSQL 16 locally with only Docker, start the stack,
+create a dedicated test database in the `db` service, and point the tests at
+it:
+
+```bash
+docker compose up -d
+docker compose exec db createdb -U freshup freshup_test
+docker compose exec -e TEST_DATABASE_URL=postgresql://freshup:freshup@db:5432/freshup_test web pytest --cov=app --cov-report=term-missing
+```
+
+The test database only needs to be created once; on later runs `createdb`
+reports that it already exists, which is safe to ignore.
+
+`TEST_DATABASE_URL` is deliberately separate from `DATABASE_URL`: the test
+fixtures call `drop_all()` between runs, which would destroy the
+development database if the two pointed at the same place.
+
 ## Running static analysis
 
 ```bash
@@ -97,6 +160,101 @@ Every pull request to `main` runs the pipeline in `.github/workflows/ci.yml`:
 A pull request cannot be merged unless the pipeline passes and one other team
 member has approved it.
 
+## Deployment
+
+Every push to `main` builds a container image and publishes it to the
+GitHub Container Registry. Tagged releases publish a versioned image. Note that
+the Git tag carries a leading `v` (`v1.0.0`) while the image tag does not
+(`1.0.0`).
+
+The image serves the application with gunicorn on port **5000**. On a machine
+with only Docker, the following commands start a PostgreSQL 16 database and the
+released image on a private Docker network, then create the tables and load the
+recipes.
+
+1. Create a network so the application can reach the database by the name `db`:
+
+   ```bash
+   docker network create freshup-net
+   ```
+
+2. Start PostgreSQL 16 and wait until it accepts connections:
+
+   ```bash
+   docker run -d --name db --network freshup-net \
+     -e POSTGRES_USER=freshup \
+     -e POSTGRES_PASSWORD=freshup \
+     -e POSTGRES_DB=freshup \
+     postgres:16
+   until docker exec db pg_isready -h localhost -U freshup; do sleep 1; done
+   ```
+
+3. Start the application. Replace `change-me` with a long random secret:
+
+   ```bash
+   docker run -d --name freshup --network freshup-net -p 5000:5000 \
+     -e DATABASE_URL=postgresql://freshup:freshup@db:5432/freshup \
+     -e SECRET_KEY=change-me \
+     ghcr.io/freshup-software-group/freshup-recipe-generator:1.0.0
+   ```
+
+4. Create the tables and load the recipes. The loader needs internet access to
+   TheMealDB and imports about 790 recipes:
+
+   ```bash
+   docker exec freshup flask init-db
+   docker exec freshup flask load-recipes
+   ```
+
+The application is then available at <http://localhost:5000>.
+
+`DATABASE_URL` can also point at any existing PostgreSQL 16 server instead of
+the `db` container, for example
+`postgresql://USER:PASSWORD@HOST:5432/DBNAME`. The host must be reachable from
+inside the container; there, `localhost` means the container itself, not your
+machine.
+
+To stop and remove everything (this deletes the database and its data):
+
+```bash
+docker rm -f freshup db
+docker network rm freshup-net
+```
+
+## Troubleshooting
+
+**Port 5000 or 5432 is already in use.** Docker then stops with an error such
+as `Bind for 0.0.0.0:5000 failed: port is already allocated`. The application
+uses port 5000 and the database port 5432 on your machine; another program, a
+local PostgreSQL server or another copy of this project may already hold one of
+them. `docker ps` shows which containers publish which ports. Stop the other
+program, or run `docker compose down` in the other copy, and start again. On
+macOS, the AirPlay Receiver also listens on port 5000; it can be turned off in
+System Settings.
+
+**Running a second copy of the project.** Docker Compose names the containers,
+network and database volume after the project folder, so two clones in folders
+with the same name share one database. Give the second copy its own name, either
+for each command or once in its `.env` file:
+
+```bash
+COMPOSE_PROJECT_NAME=freshup2 docker compose up --build
+```
+
+The two copies still use the same ports, so only one of them can run at a time.
+
+**Running the commands on Windows.** The `bash` blocks in this README use bash
+syntax (`\` at the end of a line, `export`, `until`). On Windows, run them in Git
+Bash (installed with Git for Windows) or WSL. The "Without Docker" section also
+has PowerShell commands.
+
+## Known limitations
+
+Recipe search compares ingredient names exactly after normalizing them, so
+`onion` does not match a recipe that lists `chopped onion`. See
+[docs/known-limitations.md](docs/known-limitations.md) for details and the
+analysis behind this choice.
+
 ## Contributing
 
 1. Pick an issue from the project board and assign yourself.
@@ -109,40 +267,3 @@ member has approved it.
 
 The Phase I and Phase II report, including requirements, use cases, and the
 project plan, is submitted separately through Canvas.
-
-## Running the tests against PostgreSQL
-
-The test suite runs against the same PostgreSQL 16 version used in
-development and CI. Start the database, then point the tests at a
-dedicated test database:
-
-    docker compose up -d db
-    createdb -h localhost -U freshup freshup_test
-    export TEST_DATABASE_URL=postgresql://freshup:freshup@localhost:5432/freshup_test
-    pytest --cov=app --cov-report=term-missing
-
-`TEST_DATABASE_URL` is deliberately separate from `DATABASE_URL`: the test
-fixtures call `drop_all()` between runs, which would destroy the
-development database if the two pointed at the same place.
-
-## Deployment
-
-Every push to `main` builds a container image and publishes it to the
-GitHub Container Registry. Tagged releases publish a versioned image.
-
-Pull and run the released image:
-
-    docker pull ghcr.io/freshup-software-group/freshup-recipe-generator:1.0.0
-    docker run -d -p 8000:8000 \
-      -e DATABASE_URL=postgresql://freshup:freshup@db:5432/freshup \
-      -e SECRET_KEY=change-me \
-      ghcr.io/freshup-software-group/freshup-recipe-generator:1.0.0
-
-The application is served by gunicorn on port 8000. On first deployment,
-initialize the schema and load the recipe dataset:
-
-    flask init-db
-    flask load-recipes
-
-Note that the Git tag carries a leading `v` (`v1.0.0`) while the image tag
-does not (`1.0.0`).
