@@ -42,16 +42,47 @@ docker compose exec web flask init-db
 docker compose exec web flask load-recipes
 ```
 
-Without Docker, from the project folder:
-
-```bash
-flask --app wsgi.py init-db
-flask --app wsgi.py load-recipes
-```
-
 The loader needs internet access to TheMealDB and imports about 790 recipes; it
 prints how many were created, refreshed and skipped. Re-running it is safe: it
 creates new recipes, refreshes existing ones, and never deletes any.
+
+### Without Docker
+
+You need Python 3.12 and a reachable PostgreSQL 16 server, for example the `db`
+service started with `docker compose up -d db`, which listens on `localhost:5432`.
+From the project folder:
+
+macOS / Linux (bash):
+
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+export DATABASE_URL=postgresql://freshup:freshup@localhost:5432/freshup
+export SECRET_KEY=change-me
+flask --app wsgi.py init-db
+flask --app wsgi.py load-recipes
+flask --app wsgi.py run
+```
+
+Windows (PowerShell):
+
+```powershell
+py -3.12 -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+$env:DATABASE_URL = "postgresql://freshup:freshup@localhost:5432/freshup"
+$env:SECRET_KEY = "change-me"
+flask --app wsgi.py init-db
+flask --app wsgi.py load-recipes
+flask --app wsgi.py run
+```
+
+The application is then available at <http://localhost:5000>. `DATABASE_URL`
+uses `localhost`, not `db`: the name `db` only exists inside the Docker network.
+The variables last only for the current terminal. If PowerShell refuses to run
+`Activate.ps1`, allow local scripts once with
+`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
 
 ## Data source
 
