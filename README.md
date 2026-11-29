@@ -109,3 +109,40 @@ member has approved it.
 
 The Phase I and Phase II report, including requirements, use cases, and the
 project plan, is submitted separately through Canvas.
+
+## Running the tests against PostgreSQL
+
+The test suite runs against the same PostgreSQL 16 version used in
+development and CI. Start the database, then point the tests at a
+dedicated test database:
+
+    docker compose up -d db
+    createdb -h localhost -U freshup freshup_test
+    export TEST_DATABASE_URL=postgresql://freshup:freshup@localhost:5432/freshup_test
+    pytest --cov=app --cov-report=term-missing
+
+`TEST_DATABASE_URL` is deliberately separate from `DATABASE_URL`: the test
+fixtures call `drop_all()` between runs, which would destroy the
+development database if the two pointed at the same place.
+
+## Deployment
+
+Every push to `main` builds a container image and publishes it to the
+GitHub Container Registry. Tagged releases publish a versioned image.
+
+Pull and run the released image:
+
+    docker pull ghcr.io/freshup-software-group/freshup-recipe-generator:1.0.0
+    docker run -d -p 8000:8000 \
+      -e DATABASE_URL=postgresql://freshup:freshup@db:5432/freshup \
+      -e SECRET_KEY=change-me \
+      ghcr.io/freshup-software-group/freshup-recipe-generator:1.0.0
+
+The application is served by gunicorn on port 8000. On first deployment,
+initialize the schema and load the recipe dataset:
+
+    flask init-db
+    flask load-recipes
+
+Note that the Git tag carries a leading `v` (`v1.0.0`) while the image tag
+does not (`1.0.0`).
