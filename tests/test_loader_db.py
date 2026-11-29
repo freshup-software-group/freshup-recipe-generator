@@ -44,7 +44,7 @@ def test_saves_recipe_fields(app, sample_meals):
 def test_saves_diet_tags_as_comma_separated_text(app, sample_meals):
     save_meals(sample_meals)
     peppers = recipe_by_external_id("53150")
-    assert (peppers.meal_type, peppers.diet_tags) == (None, "vegan,vegetarian")
+    assert (peppers.meal_type, peppers.diet_tags) == ("main", "vegan,vegetarian")
 
 
 def test_saves_ingredients_with_raw_and_normalized_names(app, sample_meals):

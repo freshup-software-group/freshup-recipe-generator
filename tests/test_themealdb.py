@@ -108,12 +108,12 @@ def test_meal_type_category_sets_meal_type(category):
     assert map_category(category) == {"meal_type": category.lower(), "diet_tags": []}
 
 
-def test_vegetarian_category_sets_vegetarian_tag():
-    assert map_category("Vegetarian") == {"meal_type": None, "diet_tags": ["vegetarian"]}
+def test_vegetarian_category_is_main_with_vegetarian_tag():
+    assert map_category("Vegetarian") == {"meal_type": "main", "diet_tags": ["vegetarian"]}
 
 
-def test_vegan_category_is_also_tagged_vegetarian():
-    assert map_category("Vegan") == {"meal_type": None, "diet_tags": ["vegan", "vegetarian"]}
+def test_vegan_category_is_main_and_also_tagged_vegetarian():
+    assert map_category("Vegan") == {"meal_type": "main", "diet_tags": ["vegan", "vegetarian"]}
 
 
 def test_diet_tags_are_a_fresh_list_each_call():
@@ -134,8 +134,12 @@ def test_main_category_match_ignores_case_and_whitespace(category):
 
 
 @pytest.mark.parametrize("category", ["Vegetarian", "Vegan"])
-def test_diet_categories_have_no_meal_type(category):
-    assert map_category(category)["meal_type"] is None
+def test_diet_categories_default_to_main_meal_type(category):
+    assert map_category(category)["meal_type"] == "main"
+
+
+def test_miscellaneous_category_still_has_no_meal_type():
+    assert map_category("Miscellaneous")["meal_type"] is None
 
 
 @pytest.mark.parametrize("category", ["Miscellaneous", "Unknown", "", None])

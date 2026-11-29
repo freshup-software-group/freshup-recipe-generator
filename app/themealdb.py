@@ -15,15 +15,22 @@ USER_AGENT = "recipe-loader/1.0"
 # TheMealDB stores ingredients in numbered slots strIngredient1..20 / strMeasure1..20.
 MAX_INGREDIENT_SLOTS = 20
 
-# TheMealDB has one strCategory per meal. Some categories give a meal type, some a
-# diet tag; the rest (Miscellaneous, unknown names) map to neither.
+# TheMealDB has one strCategory per meal. Most categories give a meal type, the
+# diet categories give a meal type and diet tags; the rest (Miscellaneous,
+# unknown names) map to neither.
 MAIN_DISH_CATEGORIES = {"beef", "chicken", "seafood", "pork", "lamb", "goat", "pasta"}
+# Assumption (#44): a Vegetarian or Vegan meal has no category left to say what
+# kind of dish it is, and most of them are main dishes, so they default to
+# "main". Without a meal type, every meal type + diet filter found nothing.
+DIET_CATEGORIES_MEAL_TYPE = "main"
 MEAL_TYPE_BY_CATEGORY = {
     "breakfast": "breakfast",
     "dessert": "dessert",
     "starter": "starter",
     "side": "side",
     **{category: "main" for category in MAIN_DISH_CATEGORIES},
+    "vegetarian": DIET_CATEGORIES_MEAL_TYPE,
+    "vegan": DIET_CATEGORIES_MEAL_TYPE,
 }
 # Vegan food is also vegetarian, so a "vegetarian" filter must find vegan recipes.
 DIET_TAGS_BY_CATEGORY = {
