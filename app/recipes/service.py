@@ -1,4 +1,5 @@
 """Recipe services: search (UC-08) and lookups for details, search and shopping lists."""
+import re
 from dataclasses import dataclass, field
 
 from sqlalchemy.orm import selectinload
@@ -105,6 +106,34 @@ def split_have_missing(recipe_ingredients, pantry_ingredients,
         else:
             missing.append(name)
     return have, missing
+
+
+# A line holding only a step label: "3", "3.", "3)", "Step 3", "STEP 3:" (any case)
+_STEP_LABEL = re.compile(r"(step\s*)?\d+[.):]?", re.IGNORECASE)
+
+# A step label at the start of a line, before the step's text: "1. ", "3) ",
+# "Step 2: ". The punctuation is required, so "2 eggs, beaten." keeps its
+# number, and (?!\d) keeps quantities like "1.5 cups" or times like "10:30"
+_LEADING_LABEL = re.compile(r"(step\s*)?\d+[.):](?!\d)\s*", re.IGNORECASE)
+
+
+# Split recipe instructions into a list of steps, one per line
+# TheMealDB keeps line breaks (\r\n) and often puts step numbers on their own
+# lines, e.g. "1\r\nFirst, pan fry...\r\n2\r\nAdd..."; those label lines
+# and blank lines are dropped. A label in front of a step's text, as in
+# "1. Boil water.", is removed too, so a numbered list shows each number once.
+# Empty text or None gives an empty list
+def split_instructions(text):
+    steps = []
+    for line in (text or "").splitlines():
+        line = line.strip()
+        if not line or _STEP_LABEL.fullmatch(line):
+            continue
+        label = _LEADING_LABEL.match(line)
+        if label:
+            line = line[label.end():]
+        steps.append(line)
+    return steps
 
 
 # Keep only recipes that match the chosen meal type and diet (UC-10)

@@ -10,6 +10,7 @@ from app.recipes.service import (
     search_recipes,
     search_recipes_for_user,
     split_have_missing,
+    split_instructions,
 )
 
 # Ranking puts the best matches first; pagination is future work.
@@ -70,4 +71,5 @@ def detail(recipe_id):
         pantry = [item.ingredient_name for item in items]
         have, missing = split_have_missing(recipe.ingredient_names, pantry)
     return render_template("recipes/detail.html", recipe=recipe,
-                           have=have, missing=missing)
+                           have=have, missing=missing,
+                           steps=split_instructions(recipe.instructions))

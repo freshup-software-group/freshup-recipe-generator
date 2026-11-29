@@ -19,6 +19,7 @@ from app.recipes.service import (
     RecipeDetails,
     search_recipes,
     search_recipes_for_user,
+    split_instructions,
     to_details,
 )
 
@@ -235,3 +236,100 @@ def test_none_fields_become_empty():
 def test_no_ingredients_gives_empty_list():
     details = to_details(make_recipe(ingredients=[]))
     assert details.ingredient_names == []
+
+
+# ---------- split_instructions ----------
+
+# TheMealDB style: step numbers on their own lines, Windows line breaks
+def test_drops_number_lines_between_steps():
+    text = "1\r\nFirst, pan fry the onion.\r\n2\r\nAdd a good amount of salt."
+    assert split_instructions(text) == [
+        "First, pan fry the onion.",
+        "Add a good amount of salt.",
+    ]
+
+
+# Plain \n and old Mac \r breaks split the same way
+@pytest.mark.parametrize("newline", ["\r\n", "\n", "\r"])
+def test_splits_on_any_line_break(newline):
+    assert split_instructions(f"Boil water.{newline}Add pasta.") == [
+        "Boil water.", "Add pasta."]
+
+
+# Spaces and tabs around each step are removed
+def test_strips_each_line():
+    assert split_instructions("  Boil water.  \r\n\tAdd pasta.\t") == [
+        "Boil water.", "Add pasta."]
+
+
+# Blank and whitespace-only lines are dropped
+def test_drops_empty_lines():
+    text = "Boil water.\r\n\r\n   \r\n\r\nAdd pasta.\r\n"
+    assert split_instructions(text) == ["Boil water.", "Add pasta."]
+
+
+# "STEP n" labels in any case are dropped, with or without a space or colon
+@pytest.mark.parametrize("label", [
+    "STEP 1", "Step 1", "step 1", "sTeP 12", "STEP1", "Step 2:", "  STEP 3  "])
+def test_drops_step_labels(label):
+    assert split_instructions(f"{label}\r\nBoil water.") == ["Boil water."]
+
+
+# Bare numbers, also written as "3." or "3)", are dropped
+@pytest.mark.parametrize("label", ["1", "12", "3.", "4)", " 5 "])
+def test_drops_bare_step_numbers(label):
+    assert split_instructions(f"{label}\r\nBoil water.") == ["Boil water."]
+
+
+# A label followed by ".", ")" or ":" and text is removed; the text is kept
+@pytest.mark.parametrize("line, step", [
+    ("1. Boil water.", "Boil water."),
+    ("3) Stir.", "Stir."),
+    ("4: Serve hot.", "Serve hot."),
+    ("Step 2: Add salt.", "Add salt."),
+    ("STEP 5. Bake.", "Bake."),
+    ("step 6) Rest.", "Rest."),
+    ("Step7: Slice.", "Slice."),
+    ("12.   Plate up.", "Plate up."),
+    ("1.Boil water.", "Boil water."),
+])
+def test_strips_leading_step_label(line, step):
+    assert split_instructions(line) == [step]
+
+
+# Only the first label goes; numbers later in the step stay
+def test_strips_only_the_leading_label():
+    assert split_instructions("2. Bake for 3. Then cool.") == ["Bake for 3. Then cool."]
+
+
+# The TheMealDB "1. ..." style gives the same steps as number-only lines
+def test_numbered_steps_match_number_only_lines():
+    inline = "1. Boil water.\r\n2. Add pasta."
+    separate = "1\r\nBoil water.\r\n2\r\nAdd pasta."
+    assert split_instructions(inline) == split_instructions(separate) == [
+        "Boil water.", "Add pasta."]
+
+
+# No punctuation after the number, or a number that is part of the text: unchanged
+@pytest.mark.parametrize("line", [
+    "2 eggs, beaten.",
+    "Step 1 Boil water.",
+    "Stepping back, stir.",
+    "1.5 cups of flour.",
+    "10:30 is a good time to start.",
+    "350F oven for 1 hour.",
+])
+def test_keeps_lines_without_a_leading_label(line):
+    assert split_instructions(line) == [line]
+
+
+# Text with no line breaks is a single step
+def test_text_without_breaks_is_one_step():
+    text = "Mix everything. Bake for 20 minutes. Serve."
+    assert split_instructions(text) == [text]
+
+
+# Empty text, None, or only labels and blanks give an empty list
+@pytest.mark.parametrize("text", [None, "", "   ", "\r\n\r\n", "1\r\n2\r\nSTEP 3"])
+def test_nothing_to_show_gives_empty_list(text):
+    assert split_instructions(text) == []
