@@ -79,3 +79,18 @@ doesn't count as "ham", and accents are ignored, so "jamón" counts as "jamon".
 
 On the live data (2026-11-29), this tags 270 more recipes as vegetarian (377 in
 total), with no known false positives.
+
+## Recipe details: serving size and cooking times
+
+The Recipe model has `servings`, `prep_time_minutes` and `cook_time_minutes`
+columns, but TheMealDB does not provide this data, so they stay empty and the
+recipe details page (UC-09) does not show them. Spoonacular has these fields,
+but its free tier has a small daily quota and its recipes do not share ids with
+TheMealDB, so switching would mean replacing the dataset and the loader. Filling
+these columns from a source that provides them is future work.
+
+## Diet filter options
+
+TheMealDB has no data for diets such as gluten-free or dairy-free, so the diet
+filter (UC-10) offers vegetarian and vegan only. More options need a data source
+that includes that information.
