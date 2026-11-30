@@ -38,6 +38,7 @@ def register():
         except AuthError as err:
             flash(str(err), "error")
             return render_template("auth/register.html", email=email), 400
+        session.clear()  # fresh session on sign-up too (prevents session fixation)
         login_user(user)
         flash("Account created. Welcome to Freshup!", "success")
         return redirect(_home())

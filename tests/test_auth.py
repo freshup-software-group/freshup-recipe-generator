@@ -70,6 +70,15 @@ def test_uc01_duplicate_email_rejected(client):
     assert User.query.count() == 1
 
 
+def test_uc01_register_starts_fresh_session(client):
+    with client.session_transaction() as session:
+        session["planted"] = "attacker-value"
+    register(client)
+    with client.session_transaction() as session:
+        assert "planted" not in session
+        assert "_user_id" in session
+
+
 def test_uc01_password_stored_hashed(client):
     register(client)
     user = User.query.filter_by(email=EMAIL).one()
@@ -162,6 +171,21 @@ def test_uc02_login_ignores_offsite_next(client):
 
 def test_uc02_guest_can_still_search_recipes(client):
     assert client.get("/recipes/").status_code == 200
+
+
+def test_uc02_unknown_email_still_checks_a_hash(app, monkeypatch):
+    """Timing: an unknown email does the same slow hash check as a wrong password."""
+    calls = []
+    real_check = services.check_password_hash
+
+    def spy(pwhash, password):
+        calls.append(pwhash)
+        return real_check(pwhash, password)
+
+    monkeypatch.setattr(services, "check_password_hash", spy)
+    with pytest.raises(services.AuthError, match="Invalid email or password"):
+        services.authenticate("nobody@example.com", PASSWORD)
+    assert len(calls) == 1
 
 
 # --- Login attempt limit (stretch) ---------------------------------------

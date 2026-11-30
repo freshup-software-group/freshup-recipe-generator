@@ -60,6 +60,22 @@ def register_user(email, password, confirm):
     return user
 
 
+# --- Equal-time login check ----------------------------------------------
+# A wrong password costs one slow hash check. An unknown email checks a
+# dummy hash made with the same method, so both take about the same time
+# and response timing can't reveal which emails have accounts.
+_dummy_hashes = {}
+
+
+def _dummy_hash():
+    method = current_app.config.get("PASSWORD_HASH_METHOD", "scrypt")
+    if method not in _dummy_hashes:
+        _dummy_hashes[method] = generate_password_hash(
+            "not-a-real-password", method=method
+        )
+    return _dummy_hashes[method]
+
+
 # --- Login attempt limit (stretch item) ---------------------------------
 # Failed attempts per email, kept in memory: {email: [timestamps]}.
 # Resets on restart and is per-process (see Limitations in the report).
@@ -96,8 +112,8 @@ def reset_all_failures():
 def authenticate(email, password, now=None):
     """UC-02: return the User if the credentials are valid, else AuthError.
 
-    Unknown email and wrong password give the same message, so the form
-    does not reveal which accounts exist.
+    Unknown email and wrong password give the same message and take about
+    the same time, so the form does not reveal which accounts exist.
     """
     email = normalize_email(email)
     if is_locked_out(email, now):
@@ -105,7 +121,11 @@ def authenticate(email, password, now=None):
             "Too many failed login attempts. Try again in a few minutes."
         )
     user = User.query.filter_by(email=email).first()
-    if user is None or not check_password_hash(user.password_hash, password or ""):
+    if user is None:
+        check_password_hash(_dummy_hash(), password or "")  # equal timing
+        record_failure(email, now)
+        raise AuthError("Invalid email or password.")
+    if not check_password_hash(user.password_hash, password or ""):
         record_failure(email, now)
         raise AuthError("Invalid email or password.")
     clear_failures(email)
