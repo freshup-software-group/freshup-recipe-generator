@@ -1,9 +1,9 @@
+
 from flask import flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
 from app.pantry import bp
 from app.pantry.service import (
-    DuplicateIngredientError,
     InvalidIngredientError,
     add_ingredient,
     get_pantry_items,
@@ -19,9 +19,25 @@ def index():
         ingredient_name = request.form.get("ingredient_name", "")
 
         try:
-            add_ingredient(current_user.id, ingredient_name)
-            flash("Ingredient added to your pantry.", "success")
-        except (DuplicateIngredientError, InvalidIngredientError) as error:
+            result = add_ingredient(current_user.id, ingredient_name)
+
+            if result["added"]:
+                added_names = [
+                    item.ingredient_name for item in result["added"]
+                ]
+                flash(
+                    f"Added to your pantry: {', '.join(added_names)}.",
+                    "success",
+                )
+
+            if result["duplicates"]:
+                flash(
+                    "Already in your pantry: "
+                    f"{', '.join(result['duplicates'])}.",
+                    "error",
+                )
+
+        except InvalidIngredientError as error:
             flash(str(error), "error")
 
         return redirect(url_for("pantry.index"))

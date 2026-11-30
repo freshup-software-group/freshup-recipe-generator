@@ -18,39 +18,58 @@ def _repo(repository):
 
 
 def add_ingredient(user_id, ingredient_name, repository=None):
-    """Add an ingredient to a user's pantry."""
+    """Add one or more comma-separated ingredients to a user's pantry."""
     repository = _repo(repository)
 
     if not isinstance(ingredient_name, str) or not ingredient_name.strip():
         raise InvalidIngredientError("Please enter an ingredient name.")
 
-    ingredient_name = " ".join(ingredient_name.split())
-    normalized_name = normalize_ingredient(ingredient_name)
+    names = [
+        " ".join(name.split())
+        for name in ingredient_name.split(",")
+        if name.strip()
+    ]
 
-    if not normalized_name:
+    if not names:
         raise InvalidIngredientError("Please enter an ingredient name.")
 
-    existing = repository.get_by_normalized_name(
-        user_id,
-        normalized_name,
-    )
+    added = []
+    duplicates = []
 
-    if existing is not None:
-        raise DuplicateIngredientError(
-            f"{ingredient_name} is already in your pantry."
-        )
+    for name in names:
+        normalized_name = normalize_ingredient(name)
 
-    try:
-        return repository.add(
+        if not normalized_name:
+            continue
+
+        existing = repository.get_by_normalized_name(
             user_id,
-            ingredient_name,
             normalized_name,
         )
-    except IntegrityError:
-        repository.session.rollback()
-        raise DuplicateIngredientError(
-            f"{ingredient_name} is already in your pantry."
-        )
+
+        if existing is not None:
+            duplicates.append(name)
+            continue
+
+        try:
+            item = repository.add(
+                user_id,
+                name,
+                normalized_name,
+            )
+            added.append(item)
+
+        except IntegrityError:
+            repository.session.rollback()
+            duplicates.append(name)
+
+    if not added and not duplicates:
+        raise InvalidIngredientError("Please enter valid ingredient names.")
+
+    return {
+        "added": added,
+        "duplicates": duplicates,
+    }
 
 
 def get_pantry_ingredients(user_id, repository=None):
