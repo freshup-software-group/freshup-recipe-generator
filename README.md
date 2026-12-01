@@ -39,7 +39,7 @@ its Git tag (`git tag` lists them), then continue with the same commands. Git
 warns about a "detached HEAD", which is expected:
 
 ```bash
-git clone --branch v1.0.0 https://github.com/freshup-software-group/freshup-recipe-generator.git
+git clone --branch v1.0.1 https://github.com/freshup-software-group/freshup-recipe-generator.git
 ```
 
 To load the recipe dataset into the database, create the tables and then run the
@@ -164,8 +164,8 @@ member has approved it.
 
 Every push to `main` builds a container image and publishes it to the
 GitHub Container Registry. Tagged releases publish a versioned image. Note that
-the Git tag carries a leading `v` (`v1.0.0`) while the image tag does not
-(`1.0.0`).
+the Git tag carries a leading `v` (`v1.0.1`) while the image tag does not
+(`1.0.1`).
 
 The image serves the application with gunicorn on port **5000**. On a machine
 with only Docker, the following commands start a PostgreSQL 16 database and the
@@ -195,7 +195,7 @@ recipes.
    docker run -d --name freshup --network freshup-net -p 5000:5000 \
      -e DATABASE_URL=postgresql://freshup:freshup@db:5432/freshup \
      -e SECRET_KEY=change-me \
-     ghcr.io/freshup-software-group/freshup-recipe-generator:1.0.0
+     ghcr.io/freshup-software-group/freshup-recipe-generator:1.0.1
    ```
 
 4. Create the tables and load the recipes. The loader needs internet access to
